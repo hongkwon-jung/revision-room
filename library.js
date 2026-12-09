@@ -1,6 +1,7 @@
 import { S, h, db, doc, updateDoc, toast, errMsg, lsGet, lsSet, scheduleRender, keyed, sigOf, tsMs, writeLog } from "./core.js?v=15";
 import { renderFiles, downloadBlob, sizeText } from "./files.js?v=15";
 import { renderPerm } from "./perm.js?v=21";
+import { renderSmallPerm, SDIR } from "./smallperm.js?v=1";
 
 /* 자료실: 분류 탭 + 교수님 제출용 통합 폴더(InfoMat 제출자료 YY.MM.DD) 내려받기
    분류는 파일 경로(폴더 이름)로 정한다. 각 탭에서 올리면 그 탭의 폴더 아래에 저장된다. */
@@ -9,6 +10,7 @@ const TABS = [
   { k: "ref", label: "Reference", dir: "Reference/" },
   { k: "fig", label: "Figure", dir: "Figure/" },
   { k: "perm", label: "Permission" },
+  { k: "small", label: "Small 퍼미션" },
   { k: "apr", label: "이전 APR 투고 자료", dir: "이전 APR 투고 자료/" },
   { k: "im", label: "InfoMat 투고 자료", dir: "InfoMat 투고 자료/" },
   { k: "etc", label: "기타" }
@@ -16,6 +18,7 @@ const TABS = [
 const FIG_N = 14; // 원고 그림 수
 export function catOf(f) {
   const p = f.path, folder = f.folder || "";
+  if (p.startsWith(SDIR)) return "small";
   if (p.startsWith(PERM)) return "perm";
   if (p.startsWith("이전 APR 투고 자료/") || /\bAPR|AIP_|Applied Physics Reviews|기존자료/.test(folder)) return "apr";
   if (/^(Reference|레퍼런스)/i.test(folder)) return "ref";
@@ -165,6 +168,7 @@ export function renderFilesTab() {
       onclick: () => { S.filesSub = t.k; lsSet("filesSub", t.k); scheduleRender(); } })))), "fsub", sigOf([sub, counts]));
   const nodes = [renderPkgCard(), bar];
   if (sub === "perm") return nodes.concat(renderPerm());
+  if (sub === "small") return nodes.concat(renderSmallPerm());
   const T = tabs.find(t => t.k === sub);
   const withSubmit = sub === "im" || sub === "fig";
   const mapPath = T.dir ? (rel, f) => sub === "fig" ? T.dir + (figSub(f.name) ? figSub(f.name) + "/" : "") + f.name : sub === "im" ? T.dir + f.name : T.dir + rel : null;
