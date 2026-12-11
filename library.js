@@ -1,7 +1,7 @@
 import { S, h, db, doc, updateDoc, toast, errMsg, lsGet, lsSet, scheduleRender, keyed, sigOf, tsMs, writeLog } from "./core.js?v=15";
 import { renderFiles, downloadBlob, sizeText } from "./files.js?v=15";
 import { renderPerm } from "./perm.js?v=21";
-import { renderSmallPerm, SDIR } from "./smallperm.js?v=2";
+import { renderSmallPerm, SDIR } from "./smallperm.js?v=3";
 
 /* 자료실: 분류 탭 + 교수님 제출용 통합 폴더(InfoMat 제출자료 YY.MM.DD) 내려받기
    분류는 파일 경로(폴더 이름)로 정한다. 각 탭에서 올리면 그 탭의 폴더 아래에 저장된다. */

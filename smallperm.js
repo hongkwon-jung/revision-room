@@ -6,12 +6,12 @@ import { queueUploads, getFileURL, fileByPath, downloadBlob } from "./files.js?v
    Open Access 증빙은 InfoMat 때 올린 퍼미션/OA/ 파일을 그대로 쓴다 (대상 저널과 무관) */
 export const SDIR = "Small 퍼미션 자료실/";
 const OADIR = "퍼미션/OA/";
-const R = (p, ref, paper, pub, no, wait) => ({ p, ref, paper, pub, no, wait: wait || "" });
+const R = (p, ref, paper, pub, no, wait, suf) => ({ p, ref, paper, pub, no, wait: wait || "", suf: suf || "" });
 const ACS_WAIT = "ACS 메일 요청 중 (정홍권)";
 
 /* 제출용 퍼미션 (그림 순서). wait가 있으면 아직 Small용 허락이 없는 것 */
 const SUB = [
-  R(["1(c)", "1(d)", "12(i)"], 2, "Hur 2024, Nanoscale Horiz", "RSC", "1856612-1"),
+  R(["1(c)", "1(d)"], 27, "Yamazaki 2014, Jpn J Appl Phys (신규 ref 27)", "JSAP (IOP)", "1858338-2", "", "_JJAP"),
   R(["1(e)", "1(f)"], 27, "Lespiaux 2022, Mater Sci Semicond Process", "Elsevier", "6404751495546"),
   R(["2(a)"], 65, "Fujii 2024, IEEE IEDM", "IEEE", "", "기존 결제 라이선스 6322850705895 유지 (12/9 결정)"),
   R(["2(b)", "12(e)", "12(f)"], 77, "Lee 2026, Adv Mater Technol", "Wiley", "1856612-2"),
@@ -36,6 +36,7 @@ const SUB = [
   R(["10(d)", "10(e)", "10(f)"], 131, "Hong 2021, ACS Appl Mater Interfaces", "ACS", "1856612-10"),
   R(["10(g)", "10(h)", "10(i)"], 148, "Sheng 2016, ACS Appl Mater Interfaces", "ACS", "1856612-11"),
   R(["11(c)"], 189, "Noh 2024, Nanoscale", "RSC", "1856612-3"),
+  R(["12(i)"], 2, "Hur 2024, Nanoscale Horiz", "RSC", "1858338-1", "", "_v2"),
   R(["12(c)"], 193, "Yoon 2024, Semicond Sci Technol", "IOP", "1856612-4 + 저자 동의 2026-12-10"),
   R(["13(a)"], 196, "Lee 2025, Phys Status Solidi RRL", "Wiley", "6404770186267"),
   R(["13(d)"], 197, "Yan 2025, Sci China Inf Sci", "Science China Press", "1856612-5"),
@@ -59,8 +60,8 @@ const OA = [
   R(["14(d)"], 199, "Park 2025, IEEE Access", "CC BY 4.0")
 ];
 
-const pathOf = (panel, oa) => oa ? `${OADIR}Fig.${panel}_OA.pdf` : `${SDIR}Fig.${panel}_permission.pdf`;
-const SUB_PATHS = SUB.filter(r => !r.wait).flatMap(r => r.p.map(x => pathOf(x, false)));
+const pathOf = (panel, oa, suf) => oa ? `${OADIR}Fig.${panel}_OA.pdf` : `${SDIR}Fig.${panel}_permission${suf || ""}.pdf`;
+const SUB_PATHS = SUB.filter(r => !r.wait).flatMap(r => r.p.map(x => pathOf(x, false, r.suf)));
 const OA_PATHS = OA.flatMap(r => r.p.map(x => pathOf(x, true)));
 const zipState = { busy: "", done: 0, total: 0 };
 const KINDS = { sub: { folder: "Permission", label: "Small 제출용 퍼미션", paths: () => SUB_PATHS }, oa: { folder: "Open Access", label: "Open Access", paths: () => OA_PATHS } };
@@ -117,12 +118,12 @@ function zipButton(kind) {
 function fileButtons(r, oa) {
   if (!oa && r.wait) return [h("span", { class: "chip", text: "대기" })];
   return r.p.map(x => {
-    const path = pathOf(x, oa), has = !!fileByPath(path);
+    const path = pathOf(x, oa, r.suf), has = !!fileByPath(path);
     return h("button", { class: "small", text: x, disabled: has ? null : true, title: has ? path : "아직 올리지 않음", onclick: () => openPath(path) });
   });
 }
 function table(key, title, rows, oa, cols) {
-  const sig = sigOf([key, rows.map(r => r.p.map(x => !!fileByPath(pathOf(x, oa)))), zipState]);
+  const sig = sigOf([key, rows.map(r => r.p.map(x => !!fileByPath(pathOf(x, oa, r.suf)))), zipState]);
   return keyed(h("div", { class: "folder" }, h("table", { class: "t files" },
     h("thead", null,
       h("tr", null, h("th", { colspan: cols.length + 1 }, h("div", { class: "bar" }, h("span", { text: title }), h("span", { class: "grow" }), zipButton(key)))),
@@ -137,7 +138,7 @@ function onPick(fileList) {
   const list = [];
   let skipped = 0;
   for (const f of fileList) {
-    if (/^Fig\.\d+\([a-z]\)_permission\.pdf$/.test(f.name)) list.push({ file: f, path: SDIR + f.name });
+    if (/^Fig\.\d+\([a-z]\)_permission(_[A-Za-z0-9]+)?\.pdf$/.test(f.name)) list.push({ file: f, path: SDIR + f.name });
     else skipped++;
   }
   if (list.length) queueUploads(list);
@@ -155,12 +156,13 @@ export function renderSmallPerm() {
   const head = h("div", { class: "card" },
     h("div", { class: "bar" }, h("strong", { text: "Small 투고용 그림 퍼미션" })),
     h("div", { class: "meta", text: `제3자 패널 ${nAll}개 중 Small용 허락 ${nAll - nWait}개 완료, ${nWait}개 대기 · Open Access ${nOA}개는 InfoMat 때 올린 증빙을 그대로 씁니다. CCC 주문 1856612(16건, 0.00 USD) · RightsLink 7건. ref 번호는 InfoMat 타겟 원고 기준입니다.` }),
-    h("div", { class: "meta", text: "대기: " + waits.map(r => `${r.p.join(", ")} (${r.wait})`).join(" · ") + " · 1(c), 1(d) 원 출처 JJAP 허락 여부 결정 필요" }),
+    h("div", { class: "meta", text: "대기: " + waits.map(r => `${r.p.join(", ")} (${r.wait})`).join(" · ") + "" }),
+    h("div", { class: "meta", text: "원고 반영 필요: 1(c), 1(d) 출처를 Yamazaki 2014 JJAP(신규 ref 27)로 변경 · 기존 ref 27–210 → 28–211 · Fig. 1 캡션 크레딧 \"© The Japan Society of Applied Physics. Reproduced by permission of IOP Publishing Ltd. All rights reserved.\" · 12(i)는 Hur(RSC) 새 라이선스 1858338-1" }),
     h("div", { class: "bar" },
       h("span", { class: "count", text: `자료실에 올라간 Small 파일 ${have}/${SUB_PATHS.length}개` }),
       ups.length ? h("span", { class: "muted", text: ` · 올리기 ${upDone}/${ups.length}${upFail ? ` · 실패 ${upFail}` : ""}` }) : null,
       h("span", { class: "grow" }),
-      h("label", { class: "btn", title: "Small 제출자료 > Permission > 제출용 폴더를 고르면 Fig.N(x)_permission.pdf 파일만 올립니다." },
+      h("label", { class: "btn", title: "Small 제출자료 > Permission > 제출용 폴더를 고르면 Fig.N(x)_permission*.pdf 파일만 올립니다." },
         "폴더 올리기", h("input", { type: "file", multiple: true, webkitdirectory: true, hidden: true, onchange: e => { onPick(e.target.files); e.target.value = ""; } }))));
   const nodes = [keyed(head, "sp:head", sigOf([have, ups.map(u => [u.path, u.state])]))];
   const cols = [["그림 패널", r => r.p.join(", ")], ["ref", r => r.ref], ["논문", r => r.paper]];
@@ -168,9 +170,9 @@ export function renderSmallPerm() {
     [...cols, ["출판사", r => r.pub], ["라이선스 번호", r => r.no || r.wait]]));
   nodes.push(table("oa", "Open Access (퍼미션 불필요)", OA, true,
     [...cols, ["라이선스", r => r.pub]]));
-  const extra = S.files.filter(f => f.complete && f.path.startsWith(SDIR) && !/^Fig\.\d+\([a-z]\)_permission\.pdf$/.test(f.name)).sort((a, b) => a.name.localeCompare(b.name, "ko"));
+  const extra = S.files.filter(f => f.complete && f.path.startsWith(SDIR) && !SUB_PATHS.includes(f.path)).sort((a, b) => a.name.localeCompare(b.name, "ko"));
   if (extra.length) nodes.push(keyed(h("div", { class: "folder" }, h("table", { class: "t files" },
-    h("thead", null, h("tr", null, h("th", { colspan: 2, text: "기타 기록 (현황 정리 등)" }))),
+    h("thead", null, h("tr", null, h("th", { colspan: 2, text: "기타 기록 (현황 정리, 이전 라이선스 등)" }))),
     h("tbody", null, extra.map(f => h("tr", null, h("td", { class: "fname", text: f.name }),
       h("td", { class: "nowrap" }, h("button", { class: "small", text: "열기", onclick: () => openPath(f.path) }))))))), "sp:extra", sigOf(extra.map(f => f.id))));
   return nodes;
