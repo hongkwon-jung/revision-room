@@ -282,7 +282,7 @@ function groupLines(notes) {
 }
 export function aiQuestionsMarkdown() {
   const notes = S.fnotes.filter(n => n.kind === "ai" && !n.resolved);
-  return ["# 리젝 대응 작업실 · AI에게 묻는 메모", "아래 질문마다 선택한 부분과 칸 전체 내용을 함께 붙였습니다. 질문마다 답해 주세요.", "", ...groupLines(notes)].join("\n");
+  return ["# Small 투고 작업실 · AI에게 묻는 메모", "아래 질문마다 선택한 부분과 칸 전체 내용을 함께 붙였습니다. 질문마다 답해 주세요.", "", ...groupLines(notes)].join("\n");
 }
 export function itemNotesLines(itemId) {
   const notes = notesFor(itemId).filter(n => !n.resolved);

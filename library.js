@@ -1,15 +1,17 @@
 import { S, h, db, doc, updateDoc, toast, errMsg, lsGet, lsSet, scheduleRender, keyed, sigOf, tsMs, writeLog } from "./core.js?v=15";
 import { renderFiles, downloadBlob, sizeText } from "./files.js?v=15";
 import { renderPerm } from "./perm.js?v=21";
-import { renderSmallPerm, SDIR } from "./smallperm.js?v=6";
+import { renderSmallPerm, SDIR, smallPermPlan } from "./smallperm.js?v=7";
 
-/* 자료실: 분류 탭 + 교수님 제출용 통합 폴더(InfoMat 제출자료 YY.MM.DD) 내려받기
+/* 자료실: 분류 탭 + 교수님 제출용 통합 폴더(Small 제출자료 YY.MM.DD) 내려받기
    분류는 파일 경로(폴더 이름)로 정한다. 각 탭에서 올리면 그 탭의 폴더 아래에 저장된다. */
 const PERM = "퍼미션/";
+const SM = "Small 투고 자료/";
 const TABS = [
   { k: "ref", label: "Reference", dir: "Reference/" },
   { k: "fig", label: "Figure", dir: "Figure/" },
   { k: "perm", label: "Permission" },
+  { k: "sm", label: "Small 투고 자료", dir: SM },
   { k: "small", label: "Small 퍼미션" },
   { k: "apr", label: "이전 APR 투고 자료", dir: "이전 APR 투고 자료/" },
   { k: "im", label: "InfoMat 투고 자료", dir: "InfoMat 투고 자료/" },
@@ -19,6 +21,7 @@ const FIG_N = 14; // 원고 그림 수
 export function catOf(f) {
   const p = f.path, folder = f.folder || "";
   if (p.startsWith(SDIR)) return "small";
+  if (p.startsWith(SM)) return "sm";
   if (p.startsWith("기타/")) return "etc";
   if (p.startsWith(PERM)) return "perm";
   if (p.startsWith("이전 APR 투고 자료/") || /\bAPR|AIP_|Applied Physics Reviews|기존자료/.test(folder)) return "apr";
@@ -30,23 +33,24 @@ export function catOf(f) {
 const extOf = name => (name.split(".").pop() || "").toLowerCase();
 const figSub = name => { const x = extOf(name); return x === "ppt" || x === "pptx" ? "PPT" : x === "pdf" ? "PDF" : x === "tif" || x === "tiff" ? "TIFF" : ""; };
 const pad = n => String(n).padStart(2, "0");
-const pkgName = () => { const d = new Date(); return `InfoMat 제출자료 ${String(d.getFullYear()).slice(2)}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`; };
+const pkgName = () => { const d = new Date(); return `Small 제출자료 ${String(d.getFullYear()).slice(2)}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`; };
 
-/* 제출 폴더 구성: InfoMat 투고 자료와 Figure 탭은 "제출" 표시한 파일만, Permission은 전부 */
+/* 제출 폴더 구성 (Small, 12/11):
+   - 원고·TOC·커버레터: Small 투고 자료/ 또는 기타/ 바로 아래의 Small_*.docx/pdf (이름이 같으면 최근 것)
+   - Figure: Small 투고 자료/PDF·PPT·TIFF/와 기타/ 바로 아래의 "Figure N.*" (Figure 3은 최헌영이 기타/에 올린 것). 이름이 같으면 최근 것
+   - Permission: smallperm.js smallPermPlan() (제출용 · 대비용 메일 기록 · 대비용/Open Access)
+   InfoMat 때 쓰던 InfoMat 투고 자료/, Figure/, 퍼미션/ 탭 파일은 넣지 않는다 (2(a) 기존 결제 라이선스와 Open Access 증빙은 smallPermPlan이 넣는다) */
+const isTop = (f, dir) => f.path.startsWith(dir) && !f.path.slice(dir.length).includes("/");
 export function pkgPlan() {
   const items = [];
   for (const f of S.files) {
     if (!f.complete) continue;
-    const c = catOf(f);
-    if (c === "im" && f.submit) items.push({ out: f.name, f });
-    else if (c === "fig" && f.submit) { const sub = figSub(f.name); items.push({ out: "Figure/" + (sub ? sub + "/" : "") + f.name, f }); }
-    else if (c === "perm") {
-      const rest = f.path.slice(PERM.length);
-      if (!rest.includes("/")) items.push({ out: "Permission/제출용/" + rest, f });
-      else if (rest.startsWith("OA/")) items.push({ out: "Permission/대비용/Open Access/" + rest.slice(3), f });
-      else if (rest.startsWith("대비용/")) items.push({ out: "Permission/대비용/" + rest.slice(4), f });
-    }
+    const inSm = f.path.startsWith(SM), top = isTop(f, SM) || isTop(f, "기타/");
+    if (!inSm && !top) continue;
+    if (top && /^Small_/i.test(f.name) && /^(docx|pdf)$/.test(extOf(f.name))) items.push({ out: f.name, f });
+    else if (/^Figure \d+\./i.test(f.name) && figSub(f.name)) items.push({ out: "Figure/" + figSub(f.name) + "/" + f.name, f });
   }
+  for (const it of smallPermPlan()) items.push(it);
   const byOut = new Map(), dup = [];
   for (const it of items.sort((a, b) => tsMs(b.f.uploadedAt) - tsMs(a.f.uploadedAt))) { if (byOut.has(it.out)) dup.push(it); else byOut.set(it.out, it); }
   const list = [...byOut.values()].sort((a, b) => a.out.localeCompare(b.out, "ko", { numeric: true }));
@@ -94,7 +98,7 @@ async function downloadPackage() {
   const name = pkgName();
   let root = null;
   if (window.showDirectoryPicker) {
-    try { root = await window.showDirectoryPicker({ id: "infomat-pkg", mode: "readwrite" }); }
+    try { root = await window.showDirectoryPicker({ id: "small-pkg", mode: "readwrite" }); }
     catch (e) { if (e.name === "AbortError") return; root = null; }
   }
   Object.assign(pkg, { busy: true, done: 0, total: list.length });
@@ -143,7 +147,7 @@ function renderPkgCard() {
         title: "저장할 위치를 고르면 그 안에 폴더를 만들어 그대로 저장합니다. 폴더 저장을 지원하지 않는 브라우저에서는 zip으로 내려받습니다.",
         text: pkg.busy ? `저장 중 ${pkg.done}/${pkg.total}` : "폴더로 내려받기" })),
     lines.map(t => h("div", { class: "meta", text: t })),
-    missing ? h("div", { class: "meta", text: "없는 항목은 해당 탭에 올리고 '제출'에 표시하면 들어갑니다. InfoMat 투고 자료와 Figure 탭은 '제출' 표시한 파일만 들어갑니다." }) : null,
+    missing ? h("div", { class: "meta", text: "원고·TOC·커버레터는 Small_로 시작하는 이름으로, 그림은 Figure N.확장자 이름으로 Small 투고 자료 탭(또는 기타)에 올리면 들어갑니다. 퍼미션은 Small 퍼미션 탭 구성이 그대로 들어갑니다. 이름이 같으면 가장 최근에 올린 파일이 들어갑니다." }) : null,
     dup.length ? h("div", { class: "meta", text: `이름이 겹쳐 최근 파일만 넣은 것: ${dup.map(it => it.f.path).join(", ")}` }) : null,
     pkg.open ? h("pre", { class: "meta", style: "white-space:pre-wrap;margin:6px 0 0", text: [name + "/", ...list.map(it => "  " + it.out)].join("\n") }) : null);
   return keyed(card, "pkg", sigOf([list.map(it => [it.out, it.f.id]), dup.length, pkg, name]));
@@ -171,12 +175,13 @@ export function renderFilesTab() {
   if (sub === "perm") return nodes.concat(renderPerm());
   if (sub === "small") return nodes.concat(renderSmallPerm());
   const T = tabs.find(t => t.k === sub);
-  const withSubmit = sub === "im" || sub === "fig";
-  const mapPath = T.dir ? (rel, f) => sub === "fig" ? T.dir + (figSub(f.name) ? figSub(f.name) + "/" : "") + f.name : sub === "im" ? T.dir + f.name : T.dir + rel : null;
+  const withSubmit = false; // Small 패키지는 '제출' 표시 대신 위치·이름으로 고른다
+  const mapPath = T.dir ? (rel, f) => sub === "fig" || sub === "sm" ? T.dir + (figSub(f.name) ? figSub(f.name) + "/" : "") + f.name : sub === "im" ? T.dir + f.name : T.dir + rel : null;
   return nodes.concat(renderFiles({
     key: sub, filter: f => catOf(f) === sub, mapPath, noDrop: !T.dir,
     dropNote: sub === "fig" ? "Figure/PPT, Figure/PDF, Figure/TIFF 중 확장자에 맞는 폴더에 저장됩니다. 같은 경로·같은 크기의 파일은 건너뜁니다."
       : sub === "im" ? "InfoMat 투고 자료 폴더에 저장됩니다. 같은 이름·같은 크기의 파일은 건너뜁니다."
+      : sub === "sm" ? "그림(pptx·pdf·tiff)은 Small 투고 자료/PPT·PDF·TIFF에, 그 밖의 파일은 Small 투고 자료/ 바로 아래에 저장됩니다. 원고·TOC·커버레터는 Small_로 시작하는 이름이어야 제출 폴더에 들어갑니다."
       : sub === "etc" ? "기타 폴더에 저장됩니다. 폴더를 끌어다 놓으면 폴더 구조가 그대로 유지됩니다. 100 MB가 넘는 파일도 올릴 수 있고, 중간에 끊기면 같은 파일을 다시 올리면 이어서 올립니다."
       : T.dir ? `${T.dir.slice(0, -1)} 폴더 아래에 고른 폴더 구조 그대로 저장됩니다. 같은 경로·같은 크기의 파일은 건너뜁니다.` : "",
     groupOf: sub === "im" ? () => "" : f => T.dir && f.path.startsWith(T.dir) ? (f.folder || "").slice(T.dir.length) : (f.folder || ""),
