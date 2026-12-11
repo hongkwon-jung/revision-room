@@ -30,8 +30,8 @@ const ITEM_FIELDS = [
 function renderLogin(msg) {
   S.shell = null;
   document.getElementById("app").replaceChildren(h("div", { class: "center" },
-    h("h2", { text: "리젝 대응 작업실" }),
-    h("p", { class: "muted", text: "3D DRAM ALD 리뷰 (MS #APR26-RV-01180) 팀 공동 작업 페이지입니다." }),
+    h("h2", { text: "Small 투고 작업실" }),
+    h("p", { class: "muted", text: "3D DRAM ALD 리뷰 Small(Wiley) 재투고 팀 공동 작업 페이지입니다." }),
     msg ? h("p", { text: msg }) : null,
     h("button", { class: "primary", text: "Google 계정으로 로그인", onclick: async () => {
       try { await signInWithPopup(auth, new GoogleAuthProvider()); } catch (e) { toast("로그인 실패: " + errMsg(e)); }
@@ -136,7 +136,7 @@ function renderHeader() {
   }));
   const hd = h("header", { class: "top" },
     h("div", { class: "top-row" },
-      h("div", { class: "brand" }, h("h1", { text: "리젝 대응 작업실" }), h("div", { class: "sub", text: "3D DRAM ALD 리뷰 · APR MS #APR26-RV-01180 · 2026-09-11 Reject" })),
+      h("div", { class: "brand" }, h("h1", { text: "Small 투고 작업실" }), h("div", { class: "sub", text: "3D DRAM ALD 리뷰 · Small(Wiley) 재투고 · 12/12(토) 오전 교수님 전달 (이전: APR #APR26-RV-01180 리젝 2026-09-11)" })),
       h("div", { class: "people" }, people),
       h("span", { class: "grow" }),
       h("span", { class: "people" }, h("span", { class: "muted", text: "내 표시 이름" }),
@@ -648,8 +648,8 @@ function itemMarkdown(it) {
   return L.join("\n");
 }
 function buildMarkdown(withDocs) {
-  const L = [`# 리젝 대응 작업실 현황 (${new Date().toLocaleString("ko-KR")} 기준)`,
-    "원고: Atomic-layer-deposited metal oxide semiconductors for three-dimensional dynamic random-access memory (APR MS #APR26-RV-01180, 2026-09-11 Reject)",
+  const L = [`# Small 투고 작업실 현황 (${new Date().toLocaleString("ko-KR")} 기준)`,
+    "원고: Atomic-layer-deposited metal oxide semiconductors for three-dimensional dynamic random-access memory (Small 재투고 준비, 이전 APR MS #APR26-RV-01180 2026-09-11 Reject)",
     `\n## 대응 항목 (${S.items.length}개)`];
   for (const it of S.items) L.push("\n" + itemMarkdown(it));
   L.push("\n## 할 일·일정");
