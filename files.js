@@ -51,11 +51,15 @@ async function uploadOne(u) {
   if (existing && existing.complete && existing.size === u.file.size) { u.state = "건너뜀"; u.done = u.total; return; }
   const n = Math.max(1, Math.ceil(u.file.size / CHUNK));
   const name = u.path.split("/").pop();
-  await setDoc(doc(db, "files", id), {
+  /* 이어 올리기: 같은 경로·같은 크기로 올리다 멈춘 파일이면 이미 올린 조각(doneChunks)부터 다시 시작한다 */
+  let start = 0;
+  if (existing && !existing.complete && existing.size === u.file.size && existing.chunks === n && existing.doneChunks > 0) start = Math.min(existing.doneChunks, n);
+  else await setDoc(doc(db, "files", id), {
     path: u.path, name, folder: u.path.split("/").slice(0, -1).join("/"), size: u.file.size, type: u.file.type || mimeFor(name),
     chunks: n, complete: false, uploadedBy: myName(), uid: S.user.uid, uploadedAt: serverTimestamp()
   });
-  for (let i = 0; i < n; i++) {
+  u.done = Math.min(u.total, start * CHUNK);
+  for (let i = start; i < n; i++) {
     const part = new Uint8Array(await u.file.slice(i * CHUNK, (i + 1) * CHUNK).arrayBuffer());
     let tries = 0;
     for (;;) {
@@ -63,6 +67,7 @@ async function uploadOne(u) {
       catch (e) { if (++tries >= 3) throw e; await new Promise(r => setTimeout(r, 1500 * tries)); }
     }
     u.done = Math.min(u.total, (i + 1) * CHUNK);
+    if (i % 5 === 4 && i + 1 < n) await updateDoc(doc(db, "files", id), { doneChunks: i + 1 }).catch(() => {}); // 실패해도 업로드는 계속(이어 올리기 기록만 빠짐)
     if (i % 3 === 0) scheduleRender();
   }
   await updateDoc(doc(db, "files", id), { complete: true });
@@ -194,7 +199,7 @@ export function renderFiles(opts = {}) {
     const box = h("div", { class: "card" },
       h("div", { class: "bar" }, h("strong", { text: `올리기 ${doneN}/${S.uploads.length}개 · ${sizeText(doneB)} / ${sizeText(totalB)}` }),
         h("span", { class: "grow" }),
-        active.length ? h("span", { class: "muted", text: "창을 닫으면 멈춥니다. 다시 올리면 이어서 처리됩니다." }) : h("button", { class: "small", text: "목록 지우기", onclick: () => { S.uploads = []; scheduleRender(); } })),
+        active.length ? h("span", { class: "muted", text: "창을 닫으면 멈춥니다. 같은 파일을 다시 올리면 멈춘 곳부터 이어서 올립니다." }) : h("button", { class: "small", text: "목록 지우기", onclick: () => { S.uploads = []; scheduleRender(); } })),
       h("div", { class: "prog" }, h("div", { style: `width:${totalB ? Math.round(doneB / totalB * 100) : 0}%` })),
       active.slice(0, 8).map(u => h("div", { class: "meta", text: `${u.state} · ${u.path} (${sizeText(u.done)} / ${sizeText(u.total)})` })));
     nodes.push(keyed(box, "upbox", sigOf(S.uploads.map(u => [u.path, u.done, u.state]))));
