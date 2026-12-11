@@ -11,7 +11,7 @@ const ACS_WAIT = "ACS 메일 요청 중 (정홍권)";
 
 /* 제출용 퍼미션 (그림 순서). wait가 있으면 아직 Small용 허락이 없는 것 */
 const SUB = [
-  R(["1(c)", "1(d)"], "신규", "Yamazaki 2014, Jpn J Appl Phys", "JSAP (IOP)", "1858338-2", "", "_JJAP"),
+  R(["1(c)", "1(d)"], "신규", "Yamazaki 2014, Jpn J Appl Phys", "JSAP (IOP)", "1858338-2 (약관: 저자 연락 필요)", "", "_JJAP"),
   R(["1(e)", "1(f)"], 27, "Lespiaux 2022, Mater Sci Semicond Process", "Elsevier", "6404751495546"),
   R(["2(a)"], 65, "Fujii 2024, IEEE IEDM", "IEEE", "", "기존 결제 라이선스 6322850705895 유지 (12/9 결정)"),
   R(["2(b)", "12(e)", "12(f)"], 77, "Lee 2026, Adv Mater Technol", "Wiley", "1856612-2"),
@@ -36,8 +36,8 @@ const SUB = [
   R(["10(d)", "10(e)", "10(f)"], 131, "Hong 2021, ACS Appl Mater Interfaces", "ACS", "1856612-10"),
   R(["10(g)", "10(h)", "10(i)"], 148, "Sheng 2016, ACS Appl Mater Interfaces", "ACS", "1856612-11"),
   R(["11(c)"], 189, "Noh 2024, Nanoscale", "RSC", "1856612-3"),
-  R(["12(i)"], 2, "Hur 2024, Nanoscale Horiz", "RSC", "1858338-1", "", "_v2"),
   R(["12(c)"], 193, "Yoon 2024, Semicond Sci Technol", "IOP", "1856612-4 + 저자 동의 2026-12-10"),
+  R(["12(i)"], 2, "Hur 2024, Nanoscale Horiz", "RSC", "1858338-1", "", "_v2"),
   R(["13(a)"], 196, "Lee 2025, Phys Status Solidi RRL", "Wiley", "6404770186267"),
   R(["13(d)"], 197, "Yan 2025, Sci China Inf Sci", "Science China Press", "1856612-5"),
   R(["14(a)"], 42, "Kim 2025, ACS Appl Mater Interfaces", "ACS", "1856612-12"),
@@ -155,9 +155,9 @@ export function renderSmallPerm() {
   const waits = SUB.filter(r => r.wait);
   const head = h("div", { class: "card" },
     h("div", { class: "bar" }, h("strong", { text: "Small 투고용 그림 퍼미션" })),
-    h("div", { class: "meta", text: `제3자 패널 ${nAll}개 중 Small용 허락 ${nAll - nWait}개 완료, ${nWait}개 대기 · Open Access ${nOA}개는 InfoMat 때 올린 증빙을 그대로 씁니다. CCC 주문 1856612(16건, 0.00 USD) · RightsLink 7건. ref 번호는 InfoMat 타겟 원고 기준입니다.` }),
-    h("div", { class: "meta", text: "대기: " + waits.map(r => `${r.p.join(", ")} (${r.wait})`).join(" · ") + "" }),
-    h("div", { class: "meta", text: "원고 반영 필요: 1(c), 1(d) 출처를 Yamazaki 2014 JJAP(신규 ref 27)로 변경 · 기존 ref 27–210 → 28–211 (아래 표 ref 번호는 바뀌기 전 기준) · Fig. 1 캡션 크레딧 \"© The Japan Society of Applied Physics. Reproduced by permission of IOP Publishing Ltd. All rights reserved.\" · 12(i)는 Hur(RSC) 새 라이선스 1858338-1" }),
+    h("div", { class: "meta", text: `제3자 패널 ${nAll}개 중 Small용 허락 ${nAll - nWait}개 완료, ${nWait}개 대기 · Open Access ${nOA}개는 InfoMat 때 올린 증빙을 그대로 씁니다. CCC 주문 1856612(16건, 0.00 USD; 1856612-1은 1858338로 대체) + 1858338(2건, 0.00 USD) · RightsLink 7건. ref 번호는 InfoMat 타겟 원고 기준입니다.` }),
+    h("div", { class: "meta", text: "대기: " + waits.map(r => `${r.p.join(", ")} (${r.wait})`).join(" · ") + " · 1(c), 1(d) JJAP 약관: 원 저자(Yamazaki, SEL)에게 사용 동의 연락 필요(회신 의무는 아님, 메일 보관)" }),
+    h("div", { class: "meta", text: "원고 반영 필요: 1(c), 1(d) 출처를 Yamazaki 2014 JJAP(신규 ref 27)로 변경 · 기존 ref 27–210 → 28–211 (아래 표 ref 번호는 바뀌기 전 기준) · Fig. 1 캡션 크레딧 \"© The Japan Society of Applied Physics. Reproduced by permission of IOP Publishing Ltd. All rights reserved.\" · 1(c), 1(d)를 수정 없이 쓰면 캡션 \"adapted from\" → \"reproduced from\" · 12(i)는 Hur(RSC) 새 라이선스 1858338-1" }),
     h("div", { class: "bar" },
       h("span", { class: "count", text: `자료실에 올라간 Small 파일 ${have}/${SUB_PATHS.length}개` }),
       ups.length ? h("span", { class: "muted", text: ` · 올리기 ${upDone}/${ups.length}${upFail ? ` · 실패 ${upFail}` : ""}` }) : null,
