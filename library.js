@@ -13,12 +13,13 @@ const TABS = [
   { k: "small", label: "Small 퍼미션" },
   { k: "apr", label: "이전 APR 투고 자료", dir: "이전 APR 투고 자료/" },
   { k: "im", label: "InfoMat 투고 자료", dir: "InfoMat 투고 자료/" },
-  { k: "etc", label: "기타" }
+  { k: "etc", label: "기타", dir: "기타/" }
 ];
 const FIG_N = 14; // 원고 그림 수
 export function catOf(f) {
   const p = f.path, folder = f.folder || "";
   if (p.startsWith(SDIR)) return "small";
+  if (p.startsWith("기타/")) return "etc";
   if (p.startsWith(PERM)) return "perm";
   if (p.startsWith("이전 APR 투고 자료/") || /\bAPR|AIP_|Applied Physics Reviews|기존자료/.test(folder)) return "apr";
   if (/^(Reference|레퍼런스)/i.test(folder)) return "ref";
@@ -160,7 +161,7 @@ function folderToggle(label, list) {
 export function renderFilesTab() {
   const counts = {};
   for (const f of S.files) { const c = catOf(f); counts[c] = (counts[c] || 0) + 1; }
-  const tabs = TABS.filter(t => t.k !== "etc" || counts.etc);
+  const tabs = TABS;
   let sub = S.filesSub || lsGet("filesSub");
   if (!tabs.some(t => t.k === sub)) sub = tabs[0].k;
   const bar = keyed(h("div", { class: "bar" }, h("div", { class: "seg" },
@@ -176,6 +177,7 @@ export function renderFilesTab() {
     key: sub, filter: f => catOf(f) === sub, mapPath, noDrop: !T.dir,
     dropNote: sub === "fig" ? "Figure/PPT, Figure/PDF, Figure/TIFF 중 확장자에 맞는 폴더에 저장됩니다. 같은 경로·같은 크기의 파일은 건너뜁니다."
       : sub === "im" ? "InfoMat 투고 자료 폴더에 저장됩니다. 같은 이름·같은 크기의 파일은 건너뜁니다."
+      : sub === "etc" ? "기타 폴더에 저장됩니다. 폴더를 끌어다 놓으면 폴더 구조가 그대로 유지됩니다. 100 MB가 넘는 파일도 올릴 수 있고, 중간에 끊기면 같은 파일을 다시 올리면 이어서 올립니다."
       : T.dir ? `${T.dir.slice(0, -1)} 폴더 아래에 고른 폴더 구조 그대로 저장됩니다. 같은 경로·같은 크기의 파일은 건너뜁니다.` : "",
     groupOf: sub === "im" ? () => "" : f => T.dir && f.path.startsWith(T.dir) ? (f.folder || "").slice(T.dir.length) : (f.folder || ""),
     rowExtra: withSubmit ? submitBox : null, folderExtra: withSubmit ? folderToggle : null
